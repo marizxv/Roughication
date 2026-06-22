@@ -1,7 +1,9 @@
 # Full roughfied tables stay out of git (symbolic ones are 134/261 MB; the binary
-# ones are smaller but still bulky). Regenerate them by running the notebooks.
-# The small previews, summaries, and pair indexes under outputs/ are committed.
+# ones are smaller but still bulky), and so do the generated splits (one file per
+# object adds up to hundreds of files). Regenerate all of them by running the
+# notebooks. The small previews, summaries, and pair indexes are committed.
 outputs/**/*_full.csv
+outputs/**/splits/
 
 # Python
 __pycache__/

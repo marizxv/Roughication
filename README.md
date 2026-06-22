@@ -20,7 +20,9 @@ Notebooks `01` and `02` produce these symbolic tables. Notebook `03` then
 re-encodes them to a 1/0 form, where each gene cell is `1` when `a(y) >= a(x)` and
 `0` otherwise (the threshold value is dropped). Both forms are kept: the symbolic
 one is the faithful method and stays readable as threshold rules, while the 1/0
-one is a compact numeric version for downstream tools.
+one is a compact numeric version for downstream tools. Notebook `04` then splits a
+table into smaller subtables for studying the method (by reference object, by
+evaluated object, or by class).
 
 ## Layout
 
@@ -30,13 +32,14 @@ roughification.py                  the implementation
 01_khan_roughification.ipynb       the pipeline applied to Khan (symbolic table)
 02_shipp_roughification.ipynb      the pipeline applied to Shipp (symbolic table)
 03_binarisation.ipynb              re-encodes the symbolic tables to 1/0
+04_separation.ipynb                splits a table into subtables (three methods)
 microarray-data/                   the input CSVs (read only)
 theory/                            the source PDFs
-outputs/                           generated tables (fulls not tracked; regenerate by running the notebooks)
+outputs/                           generated tables (see below; fulls and splits not tracked)
 ```
 
-Read `00` first, then `01` and `02`, then `03`. Each notebook explains the steps
-as it goes.
+Read `00` first, then `01` and `02`, then `03`, then `04`. Each notebook explains
+the steps as it goes.
 
 ## The datasets
 
@@ -57,19 +60,28 @@ label, and no missing values. The notebooks check this explicitly.
 
 ## Outputs
 
-For each dataset, `01`/`02` write the symbolic tables and `03` writes the binary
-ones, under `outputs/<name>/`:
+Each dataset gets a folder `outputs/<name>/`, with the table families in
+side-by-side subfolders:
 
-* `<name>_roughfied_full.csv`: the full symbolic table, all genes (Khan ~134 MB, Shipp ~261 MB)
-* `<name>_roughfied_preview.csv`: the symbolic table for the 20 most variable genes, small enough to open
-* `<name>_roughfied_binary_full.csv`: the 1/0 version of the full table (Khan ~18 MB, Shipp ~85 MB)
-* `<name>_roughfied_binary_preview.csv`: the 1/0 version of the preview
-* `<name>_attribute_summary.csv`: per-gene statistics
-* `<name>_pairs_index.csv`: which sample pair and class each row corresponds to
+```
+outputs/<name>/
+  symbolic/    roughfied tables in ≥/< form        (written by 01/02)
+    <name>_roughfied_full.csv       all genes (Khan ~134 MB, Shipp ~261 MB)
+    <name>_roughfied_preview.csv    only the 20 most variable genes, small enough to open
+  binary/      the same tables in 1/0 form          (written by 03)
+    <name>_roughfied_binary_full.csv       (Khan ~18 MB, Shipp ~85 MB)
+    <name>_roughfied_binary_preview.csv
+  splits/      the binary full table cut up         (written by 04)
+    by_first_object/    one file per reference sample (u_i as the first object)
+    by_second_object/   one file per evaluated sample (u_i as the second object)
+    by_decision/        one file per class value
+  <name>_attribute_summary.csv     per-gene statistics
+  <name>_pairs_index.csv           which sample pair and class each row is
+```
 
-The full tables (both symbolic and binary) are kept out of git by `.gitignore`;
-regenerate them by running the notebooks. The previews and intermediates are
-small and are committed.
+The full tables and the `splits/` folders are kept out of git by `.gitignore`
+(large and/or numerous); regenerate them by running the notebooks. The previews
+and the two intermediate files are small and are committed.
 
 ## Running
 

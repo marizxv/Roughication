@@ -64,6 +64,10 @@ genes, so the table can still be hundreds of megabytes of text.
                              the two functions above and rewrites every cell as
                              1 (">=") or 0 ("<"). The threshold is dropped.
 
+    * split_csv_by_key(...) -> another SEPARATE step. Cuts a roughfied table into
+                             several smaller CSVs, routed by a key function: by the
+                             first object of each pair, the second, or the decision.
+
 roughify and roughify_to_csv share the SAME core generator
 (`iter_roughified_blocks`), so the roughification logic lives in one place.
 """
@@ -71,7 +75,8 @@ roughify and roughify_to_csv share the SAME core generator
 from __future__ import annotations
 
 import csv
-from typing import Iterable, Iterator, List, Optional, Sequence, Tuple
+import os
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -309,6 +314,47 @@ def binarize_csv(in_path: str, out_path: str, ge_symbol: str = GE,
             writer.writerow([row[0], *genes, row[-1]])
             rows += 1
     return rows
+
+
+# ---------------------------------------------------------------------------
+# Splitting: cut one roughfied table into several smaller ones
+# ---------------------------------------------------------------------------
+def split_csv_by_key(in_path: str, out_dir: str,
+                     key_fn: Callable[[List[str]], str],
+                     encoding: str = "utf-8") -> Dict[str, int]:
+    """Split a roughfied CSV into several CSVs, routed by a key function.
+
+    For each data row, ``key_fn(row)`` returns a label, and the row is appended to
+    ``<out_dir>/<label>.csv``. The header line is copied to every output file. The
+    input is streamed one row at a time, so this handles the full tables without
+    loading them into memory. The different "separation methods" are just
+    different key functions (by first object, by second object, by decision).
+
+    Returns a dict {label: number_of_rows_written}.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    handles: Dict[str, "object"] = {}
+    writers: Dict[str, "object"] = {}
+    counts: Dict[str, int] = {}
+    try:
+        with open(in_path, newline="", encoding=encoding) as fin:
+            reader = csv.reader(fin)
+            header = next(reader)
+            for row in reader:
+                label = key_fn(row)
+                if label not in writers:
+                    fh = open(os.path.join(out_dir, f"{label}.csv"), "w",
+                              newline="", encoding=encoding)
+                    handles[label] = fh
+                    writers[label] = csv.writer(fh)
+                    writers[label].writerow(header)
+                    counts[label] = 0
+                writers[label].writerow(row)
+                counts[label] += 1
+    finally:
+        for fh in handles.values():
+            fh.close()
+    return counts
 
 
 # ---------------------------------------------------------------------------
