@@ -1,7 +1,7 @@
-# The full roughfied tables are too big for GitHub (>100 MB raw).
-# Keep the raw ones out of git; commit the .csv.gz versions instead (pandas reads .gz directly).
-# The small previews, summaries, pair indexes, and the .gz fulls are committed normally.
-outputs/**/*_roughfied_full.csv
+# Full roughfied tables stay out of git (symbolic ones are 134/261 MB; the binary
+# ones are smaller but still bulky). Regenerate them by running the notebooks.
+# The small previews, summaries, and pair indexes under outputs/ are committed.
+outputs/**/*_full.csv
 
 # Python
 __pycache__/

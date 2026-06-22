@@ -60,8 +60,12 @@ genes, so the table can still be hundreds of megabytes of text.
                              tiny no matter how many genes there are. Use
                              it for the full faithful exports.
 
-Both share the SAME core generator (`iter_roughified_blocks`), so the
-logic exists in exactly one place.
+    * binarize_csv(...)    -> a SEPARATE step. Reads a symbolic table made by
+                             the two functions above and rewrites every cell as
+                             1 (">=") or 0 ("<"). The threshold is dropped.
+
+roughify and roughify_to_csv share the SAME core generator
+(`iter_roughified_blocks`), so the roughification logic lives in one place.
 """
 
 from __future__ import annotations
@@ -237,8 +241,8 @@ def roughify_to_csv(
     """Roughify and write straight to a CSV, holding only one block in memory.
 
     Same maths as :func:`roughify`, but the table is never fully materialised:
-    each baseline's n rows are written and discarded. This is what makes the
-    full ~7,000-gene exports feasible.
+    each baseline's n rows are written and discarded, so the full-size exports
+    stay cheap on memory regardless of the gene count.
 
     Returns (rows_written, columns_written) where columns counts Pair + genes + d*.
     """
@@ -261,6 +265,50 @@ def roughify_to_csv(
                 writer.writerow([pairs[r], *symbols[r].tolist(), dec[r]])
                 rows_written += 1
     return rows_written, len(header)
+
+
+# ---------------------------------------------------------------------------
+# Binarisation: a separate post-processing step (symbolic table -> 1/0 table)
+# ---------------------------------------------------------------------------
+# These do NOT re-run roughification. They take a table that already exists
+# (the symbolic ">=a(x)" / "<a(x)" output) and re-encode each gene cell as
+# 1 ("was >=") or 0 ("was <"). The Pair and d* columns pass through untouched.
+# Dropping the threshold makes the table smaller and purely numeric; the cost
+# is that ">=3" and ">=4" both collapse to 1, so as a flat table it is coarser
+# than the symbolic version (different baselines are no longer distinguished).
+def binarize_dataframe(df: pd.DataFrame, ge_symbol: str = GE) -> pd.DataFrame:
+    """Re-encode a symbolic roughfied DataFrame to 1/0.
+
+    Every column except "Pair" and "d*" is treated as a gene column: a cell
+    becomes 1 if its symbol starts with ge_symbol (">="), else 0.
+    """
+    out = df.copy()
+    passthrough = {"Pair", "d*"}
+    gene_cols = [c for c in df.columns if c not in passthrough]
+    for c in gene_cols:
+        out[c] = df[c].astype(str).str.startswith(ge_symbol).astype(np.int8)
+    return out
+
+
+def binarize_csv(in_path: str, out_path: str, ge_symbol: str = GE,
+                 encoding: str = "utf-8") -> int:
+    """Stream a symbolic roughfied CSV into a 1/0 CSV (memory-safe for any size).
+
+    The first column (Pair) and the last column (d*) are copied as-is; every
+    column in between is a gene cell, written as 1 if it starts with ge_symbol
+    (">="), else 0. Returns the number of data rows written.
+    """
+    rows = 0
+    with open(in_path, newline="", encoding=encoding) as fin, \
+            open(out_path, "w", newline="", encoding=encoding) as fout:
+        reader = csv.reader(fin)
+        writer = csv.writer(fout)
+        writer.writerow(next(reader))                       # header, unchanged
+        for row in reader:
+            genes = ["1" if cell.startswith(ge_symbol) else "0" for cell in row[1:-1]]
+            writer.writerow([row[0], *genes, row[-1]])
+            rows += 1
+    return rows
 
 
 # ---------------------------------------------------------------------------
