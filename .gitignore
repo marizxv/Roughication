@@ -1,0 +1,13 @@
+# Generated roughfied tables (large; regenerate by running the notebooks)
+outputs/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# PyCharm
+.idea/
+
+# macOS
+.DS_Store
